@@ -1,9 +1,11 @@
 import type { App } from 'vue';
-import { defineAsyncComponent, defineComponent, h, markRaw, onMounted } from 'vue';
+import { defineComponent, h, markRaw, onMounted } from 'vue';
 import type { PluginAPI, PluginInstance, MenuItemConfig } from '../../plugin.ts';
-import { useAppStore } from '../../src/stores/app.ts';
 import D4HIcon from './lib/D4HIcon.vue';
 import HomeView from './components/HomeView.vue';
+import D4HPane from './components/D4HPane.vue';
+import PopoutPaneAction from './components/PopoutPaneAction.vue';
+import { bindCloudTak, isMobileLayout } from './lib/cloudtak.ts';
 import {
     bindFloatPane,
     cleanupFloatPane,
@@ -13,10 +15,6 @@ import { bindPopout, closePopout } from './lib/popout.ts';
 
 const MENU_KEY   = 'plugin-d4h';
 const ROUTE_NAME = 'home-menu-d4h';
-
-const D4HFloatShell = defineAsyncComponent(
-    () => import('./components/D4HFloatShell.vue')
-);
 
 export default class D4HPlugin implements PluginInstance {
     api: PluginAPI;
@@ -28,11 +26,9 @@ export default class D4HPlugin implements PluginInstance {
     static async install(app: App, api: PluginAPI): Promise<D4HPlugin> {
         void app;
 
+        bindCloudTak(api);
         bindPopout(api);
-        bindFloatPane({
-            api,
-            shell: D4HFloatShell as unknown as HostFloatComponent,
-        });
+        bindFloatPane({ api, component: D4HPane, actions: PopoutPaneAction });
 
         api.routes.add(
             {
@@ -41,15 +37,14 @@ export default class D4HPlugin implements PluginInstance {
                 component: defineComponent({
                     name: 'D4HEntry',
                     setup() {
-                        const appStore = useAppStore(api.pinia);
                         onMounted(() => {
-                            if (!appStore.isMobileDetected) {
+                            if (!isMobileLayout()) {
                                 openDesktopPane();
                                 void api.router.replace({ name: 'home' });
                             }
                         });
                         return () => {
-                            if (appStore.isMobileDetected) {
+                            if (isMobileLayout()) {
                                 return h(HomeView);
                             }
                             return null;
@@ -65,11 +60,9 @@ export default class D4HPlugin implements PluginInstance {
     async enable(): Promise<void> {
         const api = this.api;
 
+        bindCloudTak(api);
         bindPopout(api);
-        bindFloatPane({
-            api,
-            shell: D4HFloatShell as unknown as HostFloatComponent,
-        });
+        bindFloatPane({ api, component: D4HPane, actions: PopoutPaneAction });
 
         this.api.menu.add({
             key:         MENU_KEY,
@@ -93,4 +86,3 @@ export default class D4HPlugin implements PluginInstance {
 }
 
 type MenuItemIconType = NonNullable<Parameters<PluginAPI['menu']['add']>[0]['icon']>;
-type HostFloatComponent = Parameters<PluginAPI['float']['add']>[0]['component'];

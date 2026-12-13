@@ -9,7 +9,7 @@
 // and the D4H origin(s) on proxy::whitelist. The D4H Bearer token is forwarded in
 // the proxied request Authorization header (not stored server-side).
 
-import { Preferences } from '@capacitor/preferences';
+import { apiUrl, getToken } from './host.ts';
 
 export interface D4HHttpResponse {
     ok:         boolean;
@@ -64,8 +64,7 @@ function proxyAdminHint(status: number, message: string): string {
 }
 
 async function cloudTakSessionToken(): Promise<string> {
-    const { value } = await Preferences.get({ key: 'token' });
-    const token = value?.trim();
+    const token = (await getToken())?.trim();
     if (!token) {
         throw new D4HTransportError('CloudTAK session missing — log in again, then retry.');
     }
@@ -131,7 +130,7 @@ async function fetchViaProxy(url: string, init: RequestInit = {}): Promise<D4HHt
 
     let res: Response;
     try {
-        res = await fetch('/api/proxy', {
+        res = await fetch(await apiUrl('/api/proxy'), {
             method:      'POST',
             credentials: 'same-origin',
             headers: {

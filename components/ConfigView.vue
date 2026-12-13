@@ -307,7 +307,7 @@ import {
 import { hasDeploymentDefaults } from '../lib/deploymentDefaults.ts';
 import { testConnection } from '../lib/d4h-client.ts';
 import { getServerConfig, updateServerConfig } from '../lib/d4h-api.ts';
-import ProfileConfig from '../../../src/base/profile.ts';
+import { isSystemAdministrator } from '../lib/cloudtak.ts';
 
 const emit = defineEmits<{ (e: 'saved', config: D4HConfig): void; (e: 'cleared'): void; (e: 'server-saved'): void }>();
 
@@ -341,7 +341,7 @@ const serverForm = reactive({
     lastSyncError:        null as string | null,
 });
 
-const deploymentConfigured = hasDeploymentDefaults();
+const deploymentConfigured = ref(hasDeploymentDefaults());
 
 const saving         = ref(false);
 const serverSaving   = ref(false);
@@ -412,6 +412,19 @@ async function loadServerSection(): Promise<void> {
     }
 }
 
+/**
+ * Fill a personal form that has no context yet from the admin's server settings.
+ * A saved value or config.local.ts sets contextId, and then wins.
+ */
+function applyServerDefaults(): void {
+    if (form.contextId != null || !serverForm.contextId || serverForm.contextId <= 0) return;
+    form.region    = serverForm.region;
+    form.baseUrl   = serverForm.baseUrl;
+    form.context   = serverForm.context;
+    form.contextId = serverForm.contextId;
+    deploymentConfigured.value = true;
+}
+
 function applyDraft(draft: D4HConfigDraft): void {
     form.region    = draft.region;
     form.baseUrl   = draft.baseUrl;
@@ -425,13 +438,9 @@ onMounted(async () => {
     const draft = await loadConfigDraft();
     applyDraft(draft);
     hasSaved.value = draft.token.length > 0;
-    try {
-        const adminCfg = await ProfileConfig.get('system_admin');
-        isSystemAdmin.value = !!(adminCfg?.value);
-    } catch {
-        isSystemAdmin.value = false;
-    }
+    isSystemAdmin.value = await isSystemAdministrator();
     await loadServerSection();
+    applyServerDefaults();
 });
 
 onUnmounted(() => {
@@ -472,6 +481,7 @@ async function onSaveServer(): Promise<void> {
         serverForm.lastSyncAt = saved.lastSyncAt ?? null;
         serverForm.lastSyncStatus = saved.lastSyncStatus ?? null;
         serverForm.lastSyncError = saved.lastSyncError ?? null;
+        applyServerDefaults();
         status.value = { kind: 'ok', title: 'Server config saved.' };
         emit('server-saved');
     } catch (e) {
@@ -543,6 +553,7 @@ async function onClear(): Promise<void> {
     await clearConfig();
     const draft = await loadConfigDraft();
     applyDraft(draft);
+    applyServerDefaults();
     hasSaved.value = draft.token.length > 0;
     status.value   = { kind: 'info', title: 'Cleared saved local config.' };
     emit('cleared');

@@ -8,8 +8,7 @@
 //   s.incident-response.<field>    one incident_response field, JSON
 // This plugin only reads; it never writes properties.
 
-import { Preferences } from '@capacitor/preferences';
-import { stdurl } from '../../../src/std.ts';
+import { apiUrl, getToken } from './host.ts';
 
 export const META_SCHEMA_KEY = 'meta.schema';
 export const ORG_CHART_KEY = 's.assignments-org-chart';
@@ -26,12 +25,12 @@ export class MissionPropertyError extends Error {
 }
 
 async function request(path: string, missionToken?: string): Promise<{ status: number; json?: unknown; text: string }> {
-    const { value: token } = await Preferences.get({ key: 'token' });
+    const token = await getToken();
     const headers: Record<string, string> = { 'X-Requested-With': 'XMLHttpRequest' };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (missionToken) headers.MissionAuthorization = missionToken;
 
-    const res = await fetch(stdurl(path).toString(), { method: 'GET', headers });
+    const res = await fetch(await apiUrl(path), { method: 'GET', headers });
     const text = await res.text().catch(() => '');
     let json: unknown;
     if (text.trim()) {

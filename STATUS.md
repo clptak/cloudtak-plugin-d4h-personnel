@@ -13,7 +13,7 @@ stored, and how other CloudTAK plugins can consume it. For design rationale see 
 `api/stateless/routes/`, a system admin stores the D4H token in Postgres (`d4h_config`).
 The API pulls D4H on a schedule (and on admin `POST /api/d4h/sync`), writes normalized rows
 tagged with `default_groups`, and serves group-filtered reads. The browser caches the
-**already-authorized** response in `db.kv` for instant remounts.
+**already-authorized** response in the plugin cache for instant remounts.
 
 **Fallback:** if the server route is missing or has no token, Sync now still runs
 client-direct from Preferences (same as before).
@@ -27,7 +27,7 @@ D4H API ──(admin / periodic)──► CloudTAK API (plugin-d4h.ts)
                          GET /api/d4h/roster|members|…
                                       │
                                       ▼
-                               Browser db.kv cache     ← non-authoritative view
+                               Browser plugin cache    ← non-authoritative view
 ```
 
 Install: `./scripts/install.sh [/path/to/CloudTAK]` then rebuild the API image.
@@ -41,7 +41,7 @@ Pagination: `?page=0&size=100` (0-indexed), deduped by record `id`.
 
 | # | Endpoint | What D4H returns (typical) | How the plugin uses it | Persisted? |
 |---|----------|----------------------------|-------------------------|------------|
-| 1 | **`/members`** (+ optional `?status=OPERATIONAL`) | `{ results: [...] }` — `id`, `ref`, `name`, `position`, `status`, nested `email`, `mobile`, etc. | Normalized to `D4HMember`. **Kept only if `status === OPERATIONAL`**. | Yes → Postgres `d4h_members` (+ `db.kv` cache) |
+| 1 | **`/members`** (+ optional `?status=OPERATIONAL`) | `{ results: [...] }` — `id`, `ref`, `name`, `position`, `status`, nested `email`, `mobile`, etc. | Normalized to `D4HMember`. **Kept only if `status === OPERATIONAL`**. | Yes → Postgres `d4h_members` (+ the plugin cache cache) |
 | 2 | **`/equipment`** | Rows with kind/model/brand/category refs | Normalized + filtered (operational + category keywords) | Yes → `d4h_equipment` |
 | 3–5 | equipment-categories / brands / models | Lookup tables | Resolve titles onto equipment | Not stored separately |
 | 6–7 | member-qualifications + awards | Catalog + member links | Joined onto `members[].qualifications[]` | Yes (on members) |
@@ -78,7 +78,7 @@ Still required for Submit Incident / Roster / Subject. Optional for roster read 
 | `d4h_members` / `d4h_equipment` / `d4h_external_resources` / `d4h_incidents` | Normalized rows + `groups TEXT[]` |
 | `d4h_meta` | Last-sync header / warnings JSON |
 
-### 3. CloudTAK Dexie `db.kv` — non-authoritative authorized cache
+### 3. the plugin's own Dexie cache — non-authoritative authorized cache
 
 | Key | Contents |
 |-----|----------|
@@ -121,6 +121,6 @@ const { members } = await std('/api/d4h/members') as { members: D4HMember[] };
 | Members / equipment / quals / resources / incidents | Working (client + server sync) |
 | Hybrid Postgres + periodic sync | Built (`server/plugin-d4h.ts`, `server/d4h-sync.ts`) |
 | TAK-group access control | Built via `default_groups` + caller group intersect |
-| Cross-plugin sharing | Prefer `/api/d4h/members`; `db.kv` is a view cache |
+| Cross-plugin sharing | Prefer `/api/d4h/members`; the plugin cache is a view cache |
 | Per-member D4H→TAK group mapping | Deferred |
 | Client-direct fallback | Still available when server route/token absent |

@@ -424,8 +424,7 @@ import {
 } from '../lib/d4h-client.ts';
 import { formatD4hWriteError, formatD4hErrorBody, isMalformedRequestError } from '../lib/d4h-errors.ts';
 import { buildD4hCustomFieldValues, cfValueIsEmpty, mandatoryCustomFieldsNotBuilt } from '../lib/d4h-custom-field-values.ts';
-import { useMapStore } from '../../../src/stores/map.ts';
-import { db } from '../../../src/database.ts';
+import { activeMission, listMissions } from '../lib/cloudtak.ts';
 
 interface MissionRef { guid: string; name: string }
 
@@ -828,15 +827,13 @@ onMounted(async () => {
     }
     applyIncidentMissionLink(selectedIncident.value);
 
-    const mapStore = useMapStore();
-    const subs = await db.subscription.toArray();
-    missions.value = subs
+    missions.value = (await listMissions())
         .map((s) => ({ guid: s.guid, name: s.name }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
     if (!selectedMissionGuid.value) {
         selectedMissionGuid.value = linkedMissionGuid.value
-            ?? mapStore.mission?.guid
+            ?? activeMission()?.guid
             ?? missions.value[0]?.guid;
     }
 

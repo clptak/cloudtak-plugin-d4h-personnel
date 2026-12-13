@@ -395,7 +395,6 @@ import {
 } from '../lib/d4h-client.ts';
 
 import { OVERLAY_FIELD_MAP } from '../lib/overlay-field-map.ts';
-import OverlayManager from '../../../src/base/overlay.ts';
 import { readOverlaysAtPoint, type LoadedOverlay } from '../lib/overlay-tiles.ts';
 import { overlayTileApi } from '../lib/overlay-tile-api.ts';
 import { incidentFromCreateResponse } from '../lib/d4h-normalize.ts';
@@ -405,15 +404,21 @@ import {
     debugAtPoint,
     normalizeLabel,
     type MapLike,
-    type OverlayLike,
     type InspectResult,
     type DetectResult,
     type DetectDebug,
 } from '../lib/overlay-detect.ts';
 
 // Core CloudTAK surfaces (unofficial — see docs/PLAN-submit-incident.md "RESOLVED").
-import { useMapStore } from '../../../src/stores/map.ts';
-import { db } from '../../../src/database.ts';
+import {
+    activeMission,
+    fetchMission,
+    fetchMissionFeatures,
+    hostMap,
+    listMissions,
+    listOverlays,
+    type HostOverlay,
+} from '../lib/cloudtak.ts';
 
 interface MissionRef { guid: string; name: string }
 interface PointPick  { id: string; label: string; lat: number; lon: number }
@@ -622,12 +627,10 @@ onMounted(async () => {
     config.value = await loadConfig();
 
     // Active mission (if any) drives the defaults; dropdown lets the user override.
-    const mapStore = useMapStore();
-    activeMissionGuid.value = mapStore.mission?.guid;
+    activeMissionGuid.value = activeMission()?.guid;
 
-    // Locally-loaded missions for the override dropdown.
-    const subs = await db.subscription.toArray();
-    missions.value = subs
+    // The user's missions for the override dropdown.
+    missions.value = (await listMissions())
         .map(s => ({ guid: s.guid, name: s.name }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -661,13 +664,19 @@ type RecenterMap = MapLike & {
     once(ev: string, cb: () => void): void;
 };
 
-function loadedOverlays(): OverlayLike[] {
-    return OverlayManager.loaded;
+/** The overlays on the user's map, as the server has them. */
+async function loadedOverlays(): Promise<HostOverlay[]> {
+    try {
+        return await listOverlays();
+    } catch (err) {
+        console.warn('[d4h] overlay list failed:', (err as Error).message);
+        return [];
+    }
 }
 
 /** Recenter the map on the point so the overlay tiles render there, then wait for idle. */
 async function recenterTo(lonLat: [number, number]): Promise<MapLike | null> {
-    const map = useMapStore().map as unknown as RecenterMap | undefined;
+    const map = hostMap() as unknown as RecenterMap | undefined;
     if (!map) return null;
     map.jumpTo({ center: lonLat });
     await new Promise<void>((resolve) => {
@@ -689,7 +698,7 @@ async function onInspect(): Promise<void> {
     if (!map) return;
     inspectResults.value = inspectAtPoint(map, lonLat);
     // If nothing matched, capture what IS rendered there to diagnose.
-    inspectDebug.value = inspectResults.value.length ? null : debugAtPoint(map, loadedOverlays(), lonLat);
+    inspectDebug.value = inspectResults.value.length ? null : debugAtPoint(map, await loadedOverlays(), lonLat);
 }
 
 async function onDetect(): Promise<void> {
@@ -703,7 +712,7 @@ async function onDetect(): Promise<void> {
             [selectedPoint.value.lon, selectedPoint.value.lat],
             OVERLAY_FIELD_MAP,
             overlayTileApi,
-            OverlayManager.loaded as unknown as LoadedOverlay[],
+            await loadedOverlays() as unknown as LoadedOverlay[],
         );
         applyDetected(read.results, read.missing, read.unreadable);
     } catch (err) {
@@ -771,8 +780,15 @@ async function loadMission(guid?: string): Promise<void> {
     points.value = [];
     if (!guid) return;
 
-    // CoT points live in db.subscription_feature (NOT db.feature / PluginAPI.feature).
-    const feats = await db.subscription_feature.where('mission').equals(guid).toArray();
+    const mission = (await listMissions()).find((m) => m.guid === guid);
+    let feats: Awaited<ReturnType<typeof fetchMissionFeatures>> = [];
+    let createTime: string | undefined;
+    try {
+        feats = await fetchMissionFeatures(guid, mission?.token);
+        createTime = (await fetchMission(guid, mission?.token)).createTime;
+    } catch (err) {
+        console.warn('[d4h] mission load failed:', (err as Error).message);
+    }
     points.value = feats
         .filter(f => f.geometry && f.geometry.type === 'Point')
         .map(f => {
@@ -785,8 +801,6 @@ async function loadMission(guid?: string): Promise<void> {
         .sort((a, b) => a.label.localeCompare(b.label));
 
     // Default startsAt from the mission's creation time.
-    const sub = await db.subscription.get(guid);
-    const createTime = (sub?.meta as { createTime?: string } | undefined)?.createTime;
     form.startsAtLocal = isoToLocalInput(createTime) || isoToLocalInput(new Date().toISOString());
 }
 

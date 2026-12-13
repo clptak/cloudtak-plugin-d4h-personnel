@@ -2,46 +2,91 @@
 
 ## Install
 
+The plugin is **two parts, installed separately**. You need both to share a roster with your users.
+
+| Part | What it does | How it is installed |
+|---|---|---|
+| Web plugin (bundle) | The D4H panel | Upload a `.tar.gz` in CloudTAK. No rebuild. |
+| Server routes (`server/*.ts`) | Shared roster, admin settings, channel access, roster for other plugins | Built into the CloudTAK API image. **Rebuild and restart required.** |
+
+Uploading the bundle alone works for people who enter their own D4H token, but the settings
+show **Server route not installed**, nothing is shared, and other plugins (such as Incident
+Manager) cannot read the roster.
+
+Requires CloudTAK 14.2 or newer.
+
+### 1. Server routes (server operator)
+
+On the CloudTAK server, from a checkout of this repo:
+
 ```bash
-./scripts/install.sh [/path/to/CloudTAK]
-# then rebuild/restart the CloudTAK API image and web UI
+./scripts/install.sh /path/to/CloudTAK
 ```
 
-Copies `server/plugin-d4h.ts` + `server/d4h-sync.ts` into `api/stateless/routes/` and
-symlinks the web plugin under `api/web/plugins/d4h`.
+It only copies `plugin-d4h.ts` and `d4h-sync.ts` into `api/stateless/routes/`. Then rebuild
+and restart the CloudTAK API **the way you normally do for your deployment**. A generic
+`docker compose build` can drop other plugins from a customized install. Nothing changes
+until the restarted API is running.
 
-Requires **CloudTAK 13.124+**. Those route files are compiled and OXLinted with the API
-image (`npm run lint && npm run build`). They declare `security: Auth.security(...)` for
-header JWTs. They do not accept `?token=`.
+### 2. Web plugin (CloudTAK administrator)
 
-A CloudTAK update does not delete extra files in `api/stateless/routes/`. After pulling
-this plugin, run `./scripts/install.sh` again so the copies match, then rebuild the API
-image. Confirm the running tree has the new routes:
+Build the bundle on a machine with a CloudTAK checkout whose `app/` dependencies are
+installed (`~/CloudTAK`, or set `CLOUDTAK_DIR`):
 
 ```bash
-grep -n "Auth.security" "$CLOUDTAK/api/stateless/routes/plugin-d4h.ts"
-# expect several Auth.security lines, and no @ts-nocheck
-grep -n "@ts-nocheck\|eslint-disable" "$CLOUDTAK/api/stateless/routes/plugin-d4h.ts" "$CLOUDTAK/api/stateless/routes/d4h-sync.ts" || true
+npm run bundle
 ```
 
-## Configuration
+Upload `dist/bundle/d4h-<version>.tar.gz` on the CloudTAK admin **Plugins** page and turn on
+**Enabled** (off by default).
 
-### Server sync (system admin)
+If an older D4H folder is in `app/plugins/` or `api/web/plugins/`, remove it and rebuild,
+or D4H loads twice.
 
-In the plugin Config tab → **Server sync**:
+### 3. Each user
 
-- Region, context, context ID, D4H token (stored in Postgres)
-- Default TAK groups (applied to every synced row)
-- Sync interval minutes (15–1440; in-process timer, single API replica)
+Open **Settings > Plugins**, select **D4H** and load it. This is once per device.
 
-Then **Sync now** once (or wait for the interval). Operators open the plugin and get the
-last shared roster immediately from cache, then a quick refresh from `/api/d4h/roster`.
+## Set up the shared roster (system administrator)
 
-### Local connection (fallback / writes)
+Open D4H, choose **Edit config**, and fill in **Server sync (shared)**:
 
-Still available in Config for Submit flows and when the server route is not installed:
+| Field | Value |
+|---|---|
+| Region, Context, Context ID | Your D4H team or organisation |
+| D4H token | Held on the server; users never see it |
+| Default TAK groups | Channels allowed to see the data. **Empty means administrators only.** |
+| Sync interval | 15 to 1440 minutes |
 
-- Region, context, context ID, D4H Personal Access Token → Capacitor `Preferences`
+Click **Save server config**, then **Sync now**.
+
+The separate local connection settings apply only to your own browser. They are **not**
+shared with other users.
+
+## Who can see the data
+
+- A user needs at least one of the Default TAK groups switched on. System and agency
+  administrators see everything.
+- Channels are applied at sync time, so **click Sync now after changing them**.
+- Without a matching channel, D4H still appears but its lists are empty.
+- Submitting incidents, rosters or subjects uses each person's own D4H personal access
+  token, and D4H's permissions decide what it may do.
+
+## Troubleshooting
+
+| You see | Meaning and fix |
+|---|---|
+| **Server route not installed** | The API is running without the server routes. Do step 1, including the restart. |
+| Sync fails with **409** | A sync is already running. Wait a few minutes without clicking again, then reopen D4H. |
+| Last sync **12/31/1969**, 0 members | No sync has finished yet. |
+| Members here, none in another plugin | Refresh that plugin. Check that the user has a matching channel on. |
+| Still 0 members after waiting | Check the API log: `docker compose logs --since 30m <api-service> \| grep -i d4h` |
+
+## Updating
+
+- Web changes: raise `version` in `package.json` (CloudTAK rejects a repeated version),
+  `npm run bundle`, and upload.
+- Changes under `server/`: run `install.sh` again, then rebuild and restart the API.
 
 ## Cross-plugin consumption
 

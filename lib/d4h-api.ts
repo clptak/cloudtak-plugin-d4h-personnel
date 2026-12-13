@@ -2,7 +2,7 @@
 // Prefer these when the server route is installed; fall back to client-direct
 // sync (lib/d4h-roster.ts syncNow) when the API is missing or unconfigured.
 
-import { std } from '../../../src/std.ts';
+import { HttpError, std } from './host.ts';
 import type { D4HRoster, D4HRosterMeta, D4HMember, D4HEquipment } from './d4h-types.ts';
 import type { SyncResult } from './d4h-roster.ts';
 
@@ -33,21 +33,14 @@ export interface D4HServerConfigUpdate {
     clearToken?: boolean;
 }
 
-function isNotFound(err: unknown): boolean {
-    const msg = err instanceof Error ? err.message : String(err);
-    return /Status Code:\s*404|API endpoint does not exist/i.test(msg);
-}
-
 /** Probe whether `/api/d4h/config` exists. Returns null if the route is not installed. */
 export async function getServerConfig(): Promise<D4HServerConfigPublic | null> {
     try {
         const res = await std('/api/d4h/config') as D4HServerConfigPublic;
         return { ...res, available: true };
     } catch (e) {
-        if (isNotFound(e)) return null;
+        if (e instanceof HttpError && e.status === 404) return null;
         // Auth or other errors still mean the route exists.
-        if (String((e as Error).message) === '401') throw e;
-        // Treat unexpected errors as "route may exist but failed" — rethrow.
         throw e;
     }
 }

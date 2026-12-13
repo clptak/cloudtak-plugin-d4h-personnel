@@ -1,5 +1,6 @@
 <template>
     <TablerIconButton
+        v-if='!isNativeApp()'
         title='Pop out to separate window'
         @click='popOut'
     >
@@ -15,6 +16,7 @@ import { IconExternalLink } from '@tabler/icons-vue';
 import { TablerIconButton } from '@tak-ps/vue-tabler';
 import { openPopout } from '../lib/popout.ts';
 import { hideDesktopPane } from '../lib/floatPane.ts';
+import { isNativeApp } from '../lib/host.ts';
 
 async function popOut(): Promise<void> {
     // Hide the float over the map (saving geometry) and hand the UI off to the

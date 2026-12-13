@@ -1,27 +1,31 @@
 {
     "name": "cloudtak-plugin-d4h",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "type": "module",
-    "description": "CloudTAK plugin — D4H Team Manager roster + cross-plugin personnel/equipment source",
+    "description": "CloudTAK plugin \u2014 D4H Team Manager roster + cross-plugin personnel/equipment source",
+    "cloudtak": {
+        "name": "D4H"
+    },
     "scripts": {
-        "lint":  "eslint .",
+        "bundle": "node scripts/build-bundle.mjs",
+        "lint": "eslint .",
         "check": "vue-tsc --noEmit"
     },
     "peerDependencies": {
-        "@capacitor/preferences":  "*",
-        "@tak-ps/cloudtak":        "*",
-        "@tak-ps/vue-tabler":      "*",
-        "@tabler/icons-vue":       "*",
-        "vue":                     "^3.5.0"
+        "@tak-ps/cloudtak": "*",
+        "@tak-ps/vue-tabler": "*",
+        "@tabler/icons-vue": "*",
+        "vue": "^3.5.0",
+        "dexie": "*"
     },
     "devDependencies": {
-        "@capacitor/preferences":  "^7.0.4",
-        "@tak-ps/cloudtak":        "*",
-        "@tak-ps/vue-tabler":      "*",
-        "@tabler/icons-vue":       "^3.31.0",
-        "typescript":              "^5.0.0",
-        "vue":                     "^3.5.0",
-        "vue-tsc":                 "^3.2.2"
+        "@tak-ps/cloudtak": "*",
+        "@tak-ps/vue-tabler": "*",
+        "@tabler/icons-vue": "^3.31.0",
+        "typescript": "^5.0.0",
+        "vue": "^3.5.0",
+        "vue-tsc": "^3.2.2",
+        "dexie": "*"
     }
 }
