@@ -30,14 +30,9 @@ until the restarted API is running.
 
 ### 2. Web plugin (CloudTAK administrator)
 
-Build the bundle on a machine with a CloudTAK checkout whose `app/` dependencies are
-installed (`~/CloudTAK`, or set `CLOUDTAK_DIR`):
-
-```bash
-npm run bundle
-```
-
-Upload `dist/bundle/d4h-<version>.tar.gz` on the CloudTAK admin **Plugins** page and turn on
+Download `d4h-<version>.tar.gz` from the
+[latest release](https://github.com/clptak/cloudtak-plugin-d4h-personnel/releases/latest),
+upload it on the CloudTAK admin **Plugins** page and turn on
 **Enabled** (off by default).
 
 If an older D4H folder is in `app/plugins/` or `api/web/plugins/`, remove it and rebuild,
@@ -84,8 +79,11 @@ shared with other users.
 
 ## Updating
 
-- Web changes: raise `version` in `package.json` (CloudTAK rejects a repeated version),
-  `npm run bundle`, and upload.
+- New release: upload the newer `.tar.gz` from the release page.
+- Your own web changes: raise `version` in `package.json` (CloudTAK rejects a repeated version),
+  `npm run bundle` (needs a CloudTAK checkout with
+  `app/` dependencies installed, `~/CloudTAK` or `CLOUDTAK_DIR`), and upload
+  `dist/bundle/d4h-<version>.tar.gz`.
 - Changes under `server/`: run `install.sh` again, then rebuild and restart the API.
 
 ## Cross-plugin consumption
