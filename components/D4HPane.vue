@@ -1163,6 +1163,10 @@ function onConfigCleared(): void {
 
 <style scoped>
 .d4h-pane {
+    /* CloudTAK's floating panes set no stacking context of their own, so without
+     * this the sticky table headers and input icons paint over other windows. */
+    isolation: isolate;
+
     /* Match Mission Info insets; Tabler form surfaces are primary-tinted */
     --tabler-input-bg: var(--cloudtak-inset-bg);
     --tblr-bg-forms: var(--cloudtak-inset-bg);
