@@ -11,7 +11,7 @@
 //
 // Single key, single JSON blob — keeps loads atomic.
 
-import { Preferences } from '@capacitor/preferences';
+import { preference, removePreference, setPreference } from './host.ts';
 import { deploymentDefaults } from './deploymentDefaults.ts';
 
 export const CONFIG_KEY = 'd4h-config-v1';
@@ -108,11 +108,11 @@ export async function loadConfig(): Promise<D4HConfig | null> {
 }
 
 export async function saveConfig(config: D4HConfig): Promise<void> {
-    await Preferences.set({ key: CONFIG_KEY, value: JSON.stringify(configForStorage(config)) });
+    await setPreference(CONFIG_KEY, JSON.stringify(configForStorage(config)));
 }
 
 export async function clearConfig(): Promise<void> {
-    try { await Preferences.remove({ key: CONFIG_KEY }); } catch { /* ignore */ }
+    try { await removePreference(CONFIG_KEY); } catch { /* ignore */ }
 }
 
 interface StoredConfig {
@@ -142,7 +142,7 @@ function configForStorage(config: D4HConfig): StoredConfig {
 
 async function readStored(): Promise<Partial<D4HConfig> | null> {
     try {
-        const { value } = await Preferences.get({ key: CONFIG_KEY });
+        const value = await preference(CONFIG_KEY);
         if (!value) return null;
         const parsed: unknown = JSON.parse(value);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;

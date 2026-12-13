@@ -2,8 +2,9 @@
 // token. incident-manager keeps planning data (org chart, subjects) there as
 // TAK Mission Properties; see lib/mission-properties.ts.
 
-import { server } from '../../../src/std.ts';
-import { db } from '../../../src/database.ts';
+import { fetchMission, listMissions, type MissionRef } from './cloudtak.ts';
+
+export type { MissionRef };
 
 export const MGMT_SUFFIX = ' - MGMT';
 const SESSION_MISSION_KEY = 'incident-manager:active-mission';
@@ -20,12 +21,6 @@ interface SessionMission {
     missionToken?: string;
     token?: string;
     mgmt?: SessionMgmt;
-}
-
-export interface MissionRef {
-    guid: string;
-    name: string;
-    token?: string;
 }
 
 function isMgmtMissionName(name: string): boolean {
@@ -45,14 +40,7 @@ function readSessionMission(): SessionMission | null {
 
 async function fetchMissionByName(name: string): Promise<MissionRef | null> {
     try {
-        const res = await server.GET('/api/marti/missions/{:guid}', {
-            params: {
-                path: { ':guid': name },
-                query: { changes: false, logs: false },
-            },
-        });
-        if (res.error) return null;
-        const data = res.data as { guid?: string; name?: string; token?: string } | undefined;
+        const data = await fetchMission(name);
         if (!data?.guid) return null;
         return {
             guid: data.guid,
@@ -64,10 +52,14 @@ async function fetchMissionByName(name: string): Promise<MissionRef | null> {
     }
 }
 
-/** Mission token from the Dexie subscription row or incident-manager session storage. */
+async function knownMission(guid: string): Promise<MissionRef | undefined> {
+    return (await listMissions()).find((m) => m.guid === guid);
+}
+
+/** Mission token from the user's missions or incident-manager session storage. */
 export async function missionTokenForGuid(guid: string): Promise<string | undefined> {
-    const row = await db.subscription.get(guid);
-    if (row?.token?.trim()) return row.token.trim();
+    const row = await knownMission(guid);
+    if (row?.token) return row.token;
 
     const parsed = readSessionMission();
     if (!parsed) return undefined;
@@ -82,7 +74,7 @@ export async function missionTokenForGuid(guid: string): Promise<string | undefi
 
 /** The selected mission itself (name + token). */
 export async function selectedMission(selectedGuid: string): Promise<MissionRef> {
-    const row = await db.subscription.get(selectedGuid);
+    const row = await knownMission(selectedGuid);
     return {
         guid: selectedGuid,
         name: row?.name ?? selectedGuid,
@@ -93,7 +85,7 @@ export async function selectedMission(selectedGuid: string): Promise<MissionRef>
 /**
  * The management DataSync for the selected incident mission.
  * Order: selected mission is already MGMT → incident-manager session →
- * subscribed `{name} - MGMT` → Marti lookup by name. Falls back to the
+ * the user's `{name} - MGMT` → Marti lookup by name. Falls back to the
  * selected mission for single-sync incidents created before the MGMT split.
  */
 export async function resolveMgmtMission(selectedGuid: string): Promise<MissionRef> {
@@ -116,14 +108,9 @@ export async function resolveMgmtMission(selectedGuid: string): Promise<MissionR
     }
 
     const mgmtName = `${selected.name}${MGMT_SUFFIX}`;
-    const subs = await db.subscription.toArray();
-    const dexieMgmt = subs.find((s) => s.name === mgmtName);
-    if (dexieMgmt?.guid) {
-        return {
-            guid: dexieMgmt.guid,
-            name: dexieMgmt.name,
-            token: dexieMgmt.token?.trim() || await missionTokenForGuid(dexieMgmt.guid),
-        };
+    const known = (await listMissions()).find((m) => m.name === mgmtName);
+    if (known) {
+        return { ...known, token: known.token || await missionTokenForGuid(known.guid) };
     }
 
     const marti = await fetchMissionByName(mgmtName);

@@ -209,8 +209,7 @@ import {
     type OrgChartEmptyReason,
 } from '../lib/mission-org-chart.ts';
 import { submitRosterToActivity } from '../lib/submit-roster.ts';
-import { useMapStore } from '../../../src/stores/map.ts';
-import { db } from '../../../src/database.ts';
+import { activeMission, listMissions } from '../lib/cloudtak.ts';
 
 interface MissionRef { guid: string; name: string }
 
@@ -413,15 +412,13 @@ onMounted(async () => {
     config.value = await loadConfig();
     await refreshRoster();
 
-    const mapStore = useMapStore();
-    const subs = await db.subscription.toArray();
-    missions.value = subs
+    missions.value = (await listMissions())
         .map((s) => ({ guid: s.guid, name: s.name }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
     if (!selectedMissionGuid.value) {
         selectedMissionGuid.value = linkedMissionGuid.value
-            ?? mapStore.mission?.guid
+            ?? activeMission()?.guid
             ?? missions.value[0]?.guid;
     }
 

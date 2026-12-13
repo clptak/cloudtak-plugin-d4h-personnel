@@ -3,8 +3,8 @@
 // have not moved to TAK Server 5.9 Mission Properties (no `meta.schema` key).
 // Remove once every server and incident is on Mission Properties.
 
-import Subscription from '../../../src/base/subscription.ts';
-import { server } from '../../../src/std.ts';
+import { std } from './host.ts';
+import { fetchMission } from './cloudtak.ts';
 import type { MissionRef } from './mgmt-mission.ts';
 
 const MISSION_SCHEMA_FILENAME = 'mission_schema.json';
@@ -35,32 +35,25 @@ function findLatestSchemaContent(contents: ContentLike[]): ContentLike | null {
     return matches[0];
 }
 
-async function fetchMissionFileText(hash: string, name: string): Promise<string> {
-    const res = await server.GET('/api/marti/api/files/{:hash}', {
-        params: {
-            path: { ':hash': hash },
-            query: { name },
-        },
-        parseAs: 'text',
-    });
-    if (res.error) throw new Error(res.error.message);
-    return res.data;
+async function fetchMissionFile(hash: string, name: string): Promise<LegacySchema> {
+    const res = await std(`/api/marti/api/files/${encodeURIComponent(hash)}?name=${encodeURIComponent(name)}`);
+    // std() parses a JSON response and hands back anything else unread.
+    return (res instanceof Response ? JSON.parse(await res.text()) : res) as LegacySchema;
 }
 
 /** The latest schema file on the mission, or null when there is none. */
 export async function loadLegacySchemaFile(
     mission: MissionRef,
 ): Promise<{ schema: LegacySchema; fileName: string } | null> {
-    const sub = await Subscription.load(mission.guid, {
-        missiontoken: mission.token,
-        subscribed: true,
-    });
-    if (sub.fetch) await sub.fetch();
+    const { contents = [] } = await fetchMission(mission.guid, mission.token);
 
-    const content = findLatestSchemaContent(await sub.contents.list());
+    const content = findLatestSchemaContent(contents.map((c) => ({
+        hash:           c.data.hash,
+        name:           c.data.name,
+        submissionTime: c.data.submissionTime || c.timestamp,
+    })));
     if (!content?.hash) return null;
 
     const fileName = content.name || MISSION_SCHEMA_FILENAME;
-    const schema = JSON.parse(await fetchMissionFileText(content.hash, fileName)) as LegacySchema;
-    return { schema, fileName };
+    return { schema: await fetchMissionFile(content.hash, fileName), fileName };
 }

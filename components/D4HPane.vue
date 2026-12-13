@@ -684,7 +684,7 @@ import {
     getServerConfig, fetchServerRoster, triggerServerSync,
     type D4HServerConfigPublic,
 } from '../lib/d4h-api.ts';
-import ProfileConfig from '../../../src/base/profile.ts';
+import { isSystemAdministrator } from '../lib/cloudtak.ts';
 import type { D4HRoster, D4HRosterMeta } from '../lib/d4h-types.ts';
 
 const loaded     = ref(false);
@@ -991,12 +991,7 @@ onMounted(async () => {
     config.value = await loadConfig();
     roster.value = await loadCachedRoster();
     meta.value   = await loadCachedMeta();
-    try {
-        const adminCfg = await ProfileConfig.get('system_admin');
-        isSystemAdmin.value = !!(adminCfg?.value);
-    } catch {
-        isSystemAdmin.value = false;
-    }
+    isSystemAdmin.value = await isSystemAdministrator();
     loaded.value = true;
 
     metaSub = liveMeta().subscribe({

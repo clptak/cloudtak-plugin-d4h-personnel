@@ -5,7 +5,7 @@
 // Legacy, in order: incident_response.subjects in mission_schema.json on that
 // DataSync, then `subject-information` logs on the selected mission.
 
-import Subscription from '../../../src/base/subscription.ts';
+import { fetchMissionLogs } from './cloudtak.ts';
 import { missionTokenForGuid, resolveMgmtMission, selectedMission } from './mgmt-mission.ts';
 import {
     getMissionPropertyJson,
@@ -25,13 +25,7 @@ export interface LoadedMissionSubjects {
 
 async function subjectsFromLogs(missionGuid: string): Promise<LoadedMissionSubjects> {
     const mission = await selectedMission(missionGuid);
-    const sub = await Subscription.load(mission.guid, {
-        missiontoken: mission.token,
-        subscribed: true,
-    });
-    if (sub.fetch) await sub.fetch();
-
-    const logs = await sub.log.list({ refresh: true });
+    const logs = await fetchMissionLogs(mission.guid, mission.token);
     const subjects = parseSubjectsFromLogs(
         logs.map((log) => ({
             keywords: Array.isArray(log.keywords) ? log.keywords : undefined,

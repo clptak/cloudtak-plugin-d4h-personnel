@@ -19,9 +19,9 @@ Credentials are entered at runtime in the plugin UI. They are not part of the so
 
 - **Server D4H token:** System admin pastes in Config → Server sync. Stored in CloudTAK
   Postgres (`d4h_config.token`). Used only by the API for periodic / admin sync.
-  Never written to `db.kv` or returned by `GET /api/d4h/config` (redacted: `tokenConfigured`).
+  Never written to the plugin cache or returned by `GET /api/d4h/config` (redacted: `tokenConfigured`).
 - **Roster reads:** Authenticated JWT → group-filtered Postgres rows via `/api/d4h/*`.
-- **Local cache:** `db.kv` keys `d4h:roster` / `d4h:meta` hold the *already-authorized*
+- **Local cache:** plugin cache keys `d4h:roster` / `d4h:meta` hold the *already-authorized*
   response for snappy remounts — never the D4H token.
 
 ### Local fallback / writes

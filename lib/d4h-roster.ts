@@ -1,7 +1,7 @@
 // Sync orchestration + IndexedDB view cache.
 //
 // When the hybrid server route is installed (`/api/d4h/*`), Postgres is authoritative
-// and these `db.kv` keys hold a NON-authoritative cache of the *already group-filtered*
+// and these cache keys hold a NON-authoritative cache of the *already group-filtered*
 // response (Phase 6). Prefer lib/d4h-api.ts for reads/sync; use syncNow() only as a
 // client-direct fallback when the server route is missing or unconfigured.
 //
@@ -9,9 +9,8 @@
 //   d4h:roster  → JSON D4HRoster (members + equipment + meta)
 //   d4h:meta    → JSON D4HRosterMeta (cheap header read without parsing the whole roster)
 
-import KV from '../../../src/base/kv.ts';
 import { liveQuery, type Observable } from 'dexie';
-import { db } from '../../../src/database.ts';
+import * as KV from './cache.ts';
 
 import { fetchMembers, fetchEquipment, fetchEquipmentCategories, fetchEquipmentBrands, fetchEquipmentModels, fetchQualificationCatalog, fetchQualificationAwards, fetchExternalResources, fetchIncidents, fetchContextName } from './d4h-client.ts';
 import { normalizeMember, normalizeEquipment, normalizeEquipmentCategory, normalizeEquipmentBrand, normalizeEquipmentModel, normalizeQualificationDef, normalizeQualificationAward, normalizeIncident } from './d4h-normalize.ts';
@@ -328,7 +327,7 @@ export async function syncNow(config: D4HConfig): Promise<SyncResult> {
     } catch (e) {
         return {
             ok:       false,
-            error:    `Persisted to memory but kv write failed: ${(e as Error).message}`,
+            error:    `Persisted to memory but cache write failed: ${(e as Error).message}`,
             roster,
             warnings,
             stats,
@@ -401,13 +400,11 @@ export async function upsertCachedIncident(incident: D4HIncident): Promise<D4HRo
 
 /**
  * Reactive observable on the meta key — HomeView subscribes so the "last sync"
- * line updates immediately after a sync (or after another tab/plugin updates kv).
+ * line updates immediately after a sync (or after another tab updates the cache).
  * Returns the parsed meta or null.
  */
 export function liveMeta(): Observable<D4HRosterMeta | null> {
     return liveQuery(async () => {
-        const row = await db.kv.get(META_KEY);
-        if (!row?.value) return null;
-        try { return JSON.parse(row.value) as D4HRosterMeta; } catch { return null; }
+        return loadCachedMeta();
     });
 }

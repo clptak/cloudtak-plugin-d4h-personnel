@@ -1,13 +1,8 @@
-/**
- * Desktop free-float controller for D4H (no bottom status-bar chips).
- *
- * Uses the float store directly so we can supply a custom FloatingPane shell —
- * api.float.add always wraps FloatingGeneric.
- */
+/** Desktop free-float controller for D4H (no bottom status-bar chips). */
 import { markRaw } from 'vue';
 import type { Component } from 'vue';
 import type { PluginAPI } from '../../../plugin.ts';
-import { useFloatStore } from '../../../src/stores/float.ts';
+import { hostStore } from './host.ts';
 import { isPopoutOpen, focusPopout } from './popout.ts';
 
 export const PANE_UID = 'd4h';
@@ -27,16 +22,19 @@ export const DEFAULT_GEOMETRY: PaneGeometry = {
 };
 
 let api: PluginAPI | null = null;
-let shellComponent: Component | null = null;
+let paneComponent: Component | null = null;
+let paneActions: Component | null = null;
 let savedGeometry: PaneGeometry | null = null;
 let hidden = false;
 
 export function bindFloatPane(opts: {
     api: PluginAPI;
-    shell: Component;
+    component: Component;
+    actions: Component;
 }): void {
     api = opts.api;
-    shellComponent = opts.shell;
+    paneComponent = opts.component;
+    paneActions = opts.actions;
 }
 
 function requireApi(): PluginAPI {
@@ -46,7 +44,13 @@ function requireApi(): PluginAPI {
 
 function readGeometry(): PaneGeometry {
     const pluginApi = requireApi();
-    const pane = useFloatStore(pluginApi.pinia).panes.get(PANE_UID);
+    // The Plugin API cannot report where the user dragged the pane.
+    let pane: PaneGeometry | undefined;
+    try {
+        pane = hostStore<{ panes: Map<string, PaneGeometry> }>(pluginApi, 'float').panes.get(PANE_UID);
+    } catch (err) {
+        console.warn('[d4h] pane position unavailable:', (err as Error).message);
+    }
     if (!pane) return { ...(savedGeometry ?? DEFAULT_GEOMETRY) };
     return {
         x: pane.x,
@@ -58,13 +62,14 @@ function readGeometry(): PaneGeometry {
 
 function showFloat(geometry: PaneGeometry): void {
     const pluginApi = requireApi();
-    if (!shellComponent) {
-        throw new Error('floatPane shell not configured');
+    if (!paneComponent || !paneActions) {
+        throw new Error('floatPane component not configured');
     }
-    useFloatStore(pluginApi.pinia).add({
+    pluginApi.float.add({
         uid: PANE_UID,
         name: 'D4H',
-        component: markRaw(shellComponent),
+        component: markRaw(paneComponent),
+        actions: markRaw(paneActions),
         width: geometry.width,
         height: geometry.height,
         x: geometry.x,
