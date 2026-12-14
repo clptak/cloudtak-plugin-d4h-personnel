@@ -7,8 +7,8 @@
         <TablerInlineAlert
             v-if='!config'
             severity='warning'
-            title='D4H Not Configured'
-            description='Open the connection settings and run Test Connection first.'
+            title='Your D4H token is needed to submit'
+            description='The shared server sync only reads from D4H. Choose Edit config, add your own access token under Local D4H Connection, then Save local.'
         />
 
         <template v-else>

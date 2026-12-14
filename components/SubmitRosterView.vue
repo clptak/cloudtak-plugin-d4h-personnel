@@ -3,8 +3,8 @@
         <TablerInlineAlert
             v-if='!config'
             severity='warning'
-            title='D4H connection is not configured yet.'
-            description='Open the connection settings and run Test connection first.'
+            title='Your D4H token is needed to submit'
+            description='The shared server sync only reads from D4H. Choose Edit config, add your own access token under Local D4H Connection, then Save local.'
         />
 
         <TablerBorder
