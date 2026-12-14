@@ -71,6 +71,7 @@ shared with other users.
 
 | You see | Meaning and fix |
 |---|---|
+| **Your D4H token is needed to submit** | Server sync only reads. Add your own token under **Edit config > Local D4H Connection**, then **Save local**. |
 | **Server route not installed** | The API is running without the server routes. Do step 1, including the restart. |
 | Sync fails with **409** | A sync is already running. Wait a few minutes without clicking again, then reopen D4H. |
 | Last sync **12/31/1969**, 0 members | No sync has finished yet. |

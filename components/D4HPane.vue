@@ -630,7 +630,10 @@
                 v-else-if='activeContentKey === "submit"'
                 class='mt-2'
             >
-                <SubmitIncidentView @incident-created='onIncidentCreated' />
+                <SubmitIncidentView
+                    :key='configRevision'
+                    @incident-created='onIncidentCreated'
+                />
             </div>
 
             <!-- Submit roster -->
@@ -638,7 +641,10 @@
                 v-else-if='activeContentKey === "submit-roster"'
                 class='mt-2'
             >
-                <SubmitRosterView :roster='roster' />
+                <SubmitRosterView
+                    :key='configRevision'
+                    :roster='roster'
+                />
             </div>
 
             <!-- Submit subject -->
@@ -646,7 +652,10 @@
                 v-else-if='activeContentKey === "submit-subject"'
                 class='mt-2'
             >
-                <SubmitSubjectView :roster='roster' />
+                <SubmitSubjectView
+                    :key='configRevision'
+                    :roster='roster'
+                />
             </div>
 
             <div
@@ -754,6 +763,7 @@ const submitSubTabOptions = computed(() => [
 
 const serverReady = computed(() => !!serverCfg.value?.tokenConfigured);
 const isSystemAdmin = ref(false);
+const configRevision = ref(0);
 const hasConfig = computed(() => !!config.value || serverReady.value || !!roster.value);
 const syncButtonLabel = computed(() => {
     if (serverReady.value && !isSystemAdmin.value) return 'Refresh';
@@ -1122,6 +1132,7 @@ async function onSync(): Promise<void> {
 }
 
 async function onConfigSaved(cfg: D4HConfig): Promise<void> {
+    configRevision.value++;
     config.value     = cfg;
     showConfig.value = false;
     await probeServer();
@@ -1147,6 +1158,7 @@ async function onServerConfigSaved(): Promise<void> {
 }
 
 function onConfigCleared(): void {
+    configRevision.value++;
     config.value = null;
     // Keep server mode / cached roster if present.
     if (!serverReady.value) {
